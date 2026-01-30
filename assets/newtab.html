@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新しいタブ</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 15vh;
+    color: #fff;
+}
+h1 {
+    font-size: 28px;
+    font-weight: 300;
+    margin-bottom: 24px;
+    color: #e0e0e0;
+}
+#search-box {
+    width: 90%;
+    max-width: 560px;
+    margin-bottom: 40px;
+}
+#search-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    font-size: 15px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 22px;
+    color: #fff;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+}
+#search-input::placeholder { color: rgba(255,255,255,0.5); }
+#search-input:focus {
+    border-color: #0078d4;
+    background: rgba(255,255,255,0.15);
+}
+#top-sites {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    gap: 16px;
+    justify-content: center;
+}
+.site-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    text-decoration: none;
+    color: #ccc;
+    transition: transform 0.15s;
+}
+.site-card:hover { transform: scale(1.08); }
+.site-icon {
+    width: 52px;
+    height: 52px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 6px;
+    overflow: hidden;
+}
+.site-icon img {
+    width: 28px;
+    height: 28px;
+}
+.site-label {
+    font-size: 11px;
+    text-align: center;
+    width: 80px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+</style>
+</head>
+<body>
+
+<h1>WebView Browser</h1>
+
+<div id="search-box">
+    <input type="text" id="search-input" placeholder="検索またはURLを入力..."
+           autofocus>
+</div>
+
+<div id="top-sites"></div>
+
+<script>
+document.getElementById('search-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        const val = this.value.trim();
+        if (val) {
+            // Call parent browser's navigate
+            if (window.parent && window.parent.browserNavigateTo) {
+                window.parent.browserNavigateTo(val);
+            }
+        }
+    }
+});
+
+function getFaviconLetter(url) {
+    try {
+        const hostname = new URL(url).hostname.replace('www.', '');
+        return hostname.charAt(0).toUpperCase();
+    } catch(e) {
+        return '?';
+    }
+}
+
+function getFaviconUrl(url) {
+    try {
+        const u = new URL(url);
+        return u.origin + '/favicon.ico';
+    } catch(e) {
+        return '';
+    }
+}
+
+function getColorForLetter(letter) {
+    const colors = ['#e91e63','#9c27b0','#673ab7','#3f51b5','#2196f3','#009688','#4caf50','#ff9800','#ff5722','#795548'];
+    const idx = letter.charCodeAt(0) % colors.length;
+    return colors[idx];
+}
+
+function renderTopSites(sites) {
+    const container = document.getElementById('top-sites');
+    container.innerHTML = '';
+    sites.forEach(site => {
+        const card = document.createElement('div');
+        card.className = 'site-card';
+        card.onclick = () => {
+            if (window.parent && window.parent.browserNavigateTo) {
+                window.parent.browserNavigateTo(site.url);
+            }
+        };
+        const letter = getFaviconLetter(site.url);
+        const color = getColorForLetter(letter);
+        const title = site.title || site.url;
+        const faviconUrl = getFaviconUrl(site.url);
+        card.innerHTML = `
+            <div class="site-icon" style="background:${color}">
+                <img src="${faviconUrl}" onerror="this.style.display='none';this.parentElement.textContent='${letter}'">${letter.replace(/./,'')}
+            </div>
+            <div class="site-label" title="${title}">${title}</div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+// Load top sites from Python API via parent
+async function loadTopSites() {
+    try {
+        // Access the pywebview API from the parent window
+        if (window.parent && window.parent.pywebview) {
+            const json = await window.parent.pywebview.api.get_top_sites();
+            const sites = JSON.parse(json);
+            if (sites.length > 0) {
+                renderTopSites(sites);
+            }
+        }
+    } catch(e) {
+        console.log('Could not load top sites:', e);
+    }
+}
+
+// Load on ready
+loadTopSites();
+</script>
+</body>
+</html>
